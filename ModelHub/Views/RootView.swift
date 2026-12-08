@@ -4,8 +4,7 @@ enum AppSection: String, CaseIterable, Identifiable {
     case home = "Home"
     case models = "Models"
     case rankings = "Rankings"
-    case coding = "Coding"
-    case playground = "Playground"
+    case workspace = "Workspace"
     case apiKeys = "API Keys"
     case settings = "Settings"
 
@@ -15,8 +14,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .home: return "house.fill"
         case .models: return "square.stack.3d.up"
         case .rankings: return "chart.bar.xaxis"
-        case .coding: return "chevron.left.forwardslash.chevron.right"
-        case .playground: return "play"
+        case .workspace: return "sparkles"
         case .apiKeys: return "key"
         case .settings: return "gearshape"
         }
@@ -89,8 +87,8 @@ struct RootView: View {
                             Image(systemName: section.icon).frame(width: 19)
                             Text(section.rawValue).font(.subheadline.weight(.medium))
                             Spacer(minLength: 0)
-                            if section == .coding {
-                                Text("NEW").font(.system(size: 8, weight: .bold))
+                            if section == .workspace {
+                                Text("AI").font(.system(size: 8, weight: .bold))
                                     .padding(4)
                                     .background(Theme.accent, in: Capsule())
                             }
@@ -135,8 +133,7 @@ struct RootView: View {
         case .home: HomeView()
         case .models: ModelListView()
         case .rankings: RankingsView()
-        case .coding: CodingWorkspaceView().padding(14).navigationTitle("Coding Workspace")
-        case .playground: PlaygroundView()
+        case .workspace: UnifiedWorkspaceView().padding(12).navigationBarTitleDisplayMode(.inline)
         case .apiKeys, .settings: SettingsView()
         }
     }

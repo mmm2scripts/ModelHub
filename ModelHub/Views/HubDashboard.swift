@@ -41,7 +41,7 @@ struct HubDashboard: View {
                 }
                 .frame(minWidth: 260, idealWidth: 310, maxWidth: .infinity)
                 if showWorkspace {
-                    CodingWorkspaceView()
+                    UnifiedWorkspaceView(embedded: true)
                         .frame(minWidth: 252, idealWidth: 290, maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
@@ -261,6 +261,7 @@ struct HubProviderMark: View {
 @MainActor
 struct HubModelDetails: View {
     @EnvironmentObject var store: ModelStore
+    @EnvironmentObject var workspace: WorkspaceState
     let model: AIModel
     @State private var tab = "Overview"
     @State private var language: SnippetLanguage = .curl
@@ -285,9 +286,9 @@ struct HubModelDetails: View {
                         ForEach(["Overview", "Capabilities", "Usage", "Code"], id: \.self) { Text($0).tag($0) }
                     }.pickerStyle(.segmented)
                     tabContent
-                    Button { showPlayground = true } label: {
-                        Label("Try This Model", systemImage: "play").frame(maxWidth: .infinity)
-                    }.buttonStyle(HubPrimaryStyle()).disabled(!model.canChat)
+                    Button { workspace.choose(model); showPlayground = true } label: {
+                        Label("Open in Workspace", systemImage: "play").frame(maxWidth: .infinity)
+                    }.buttonStyle(HubPrimaryStyle()).disabled(!model.canChat || !model.isFree)
                     HStack {
                         Button { copy(model.modelID, name: "Model ID") } label: {
                             Label("Copy Model ID", systemImage: "doc.on.doc").frame(maxWidth: .infinity)
@@ -303,7 +304,7 @@ struct HubModelDetails: View {
         }
         .padding(10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).hubPanel()
         .sheet(isPresented: $showPlayground) {
-            NavigationStack { PlaygroundView(model: model, modal: true) }
+            UnifiedWorkspaceView(modal: true).padding(12)
         }
         .fileExporter(isPresented: $exporting, document: HubTextFile(text: SnippetBuilder.configJSON(model)), contentType: .json, defaultFilename: "model-config") { _ in }
     }

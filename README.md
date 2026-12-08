@@ -2,7 +2,7 @@
 
 A SwiftUI app that pulls **live model lists** from **OpenRouter** and **Groq**, shows which
 ones are free, tags each as **Text / Image Gen / Vision / Audio / Code**, ranks them, and lets
-you try them in a built-in Playground (text chat + image generation).
+you try them in a unified Workspace (chat, code, image generation and text files).
 
 ## Features
 - Live free-model lists from OpenRouter (`/api/v1/models`) and Groq (`/openai/v1/models`)
@@ -10,7 +10,7 @@ you try them in a built-in Playground (text chat + image generation).
 - Ranking (overall + per capability)
 - Search, provider filter, capability filter, free-only toggle, sorting
 - Model details with copyable model ID, cURL / Python snippets, JSON config export
-- Playground: chat with any model, generate images with image-capable OpenRouter models
+- Workspace: choose Chat, Code, Image or Files in one tab; search compatible free models, keep separate in-memory threads and drafts, edit/import/export UTF-8 source files, and generate or review code. Code is not executed locally. Image generation requires a compatible free OpenRouter model.
 - API keys stored in the iOS Keychain
 - iPad sidebar layout (NavigationSplitView), collapses on iPhone
 
@@ -46,9 +46,13 @@ ModelHub/
   Models/      AIModel, Provider, Capability, Ranker
   Services/    OpenRouterService, GroqService, ChatService, KeychainStore
   ViewModels/  ModelStore
-  Views/       Root, Home, ModelList, ModelDetail, Rankings, Playground, Settings, Components
+  Views/       Root, Home, ModelList, ModelDetail, Rankings, UnifiedWorkspace, Settings, Components
   Utilities/   Theme, SnippetBuilder
 ```
 
 ## CI
 `.github/workflows/build.yml` generates the project and builds for the simulator on every push.
+
+## Workspace
+
+The Workspace uses free models only. Each mode keeps its own model selection, conversation and prompt draft while the app is open. Code and Files share an editable document. AI-generated replacement code is applied only when you choose Apply. Imported text and code are sent to the selected provider only when you submit a request. Conversations are held in memory, not saved across app restarts. API keys remain in Keychain.

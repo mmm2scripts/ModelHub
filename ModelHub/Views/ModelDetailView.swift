@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct ModelDetailView: View {
+    @EnvironmentObject var workspace: WorkspaceState
     let model: AIModel
     @State private var language: SnippetLanguage = .curl
     @State private var showPlayground = false
@@ -38,12 +39,12 @@ struct ModelDetailView: View {
                     spec("Model ID", model.modelID, "number")
                 }
 
-                Button { showPlayground = true } label: {
-                    Label("Try This Model", systemImage: "play.fill").frame(maxWidth: .infinity)
+                Button { workspace.choose(model); showPlayground = true } label: {
+                    Label("Open in Workspace", systemImage: "play.fill").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .disabled(!model.canChat)
+                .disabled(!model.canChat || !model.isFree)
 
                 HStack {
                     Button { copy(model.modelID, label: "Model ID") } label: {
@@ -82,7 +83,7 @@ struct ModelDetailView: View {
         .navigationTitle("Model Details")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showPlayground) {
-            NavigationStack { PlaygroundView(model: model, modal: true) }
+            UnifiedWorkspaceView(modal: true).padding(12)
         }
     }
 
