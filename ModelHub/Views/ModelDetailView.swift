@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ModelDetailView: View {
     let model: AIModel
