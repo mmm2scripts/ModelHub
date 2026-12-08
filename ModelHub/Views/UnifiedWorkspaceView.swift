@@ -54,6 +54,8 @@ final class WorkspaceState: ObservableObject {
     @Published var lastGenerated: [WorkspaceMode: String] = [:]
     private var request: Task<Void, Never>?
     private var requestID: UUID?
+    private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
+    @Published private(set) var finishedInBackground: WorkspaceMode?
 
     func candidates(_ models: [AIModel], for mode: WorkspaceMode) -> [AIModel] {
         models.filter { $0.isFree && mode.supports($0) }
@@ -86,6 +88,30 @@ final class WorkspaceState: ObservableObject {
         request?.cancel()
         request = nil
         working = nil
+        endBackgroundExecution()
+    }
+
+    private func beginBackgroundExecution(id: UUID, mode: WorkspaceMode, draft: String) {
+        endBackgroundExecution()
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "ModelHub AI response") { [weak self] in
+            // UIKit invokes this handler synchronously on the main thread.
+            MainActor.assumeIsolated {
+                guard let self, self.requestID == id else { return }
+                self.errors[mode] = "iOS ended the background execution window. Return to ModelHub and retry the request."
+                if (self.drafts[mode] ?? "").isEmpty { self.drafts[mode] = draft }
+                self.cancel()
+            }
+        }
+    }
+
+    private func endBackgroundExecution() {
+        let task = backgroundTask
+        backgroundTask = .invalid
+        if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
+    }
+
+    func acknowledgeBackgroundCompletion(_ mode: WorkspaceMode) {
+        if finishedInBackground == mode { finishedInBackground = nil }
     }
 
     func submit(model: AIModel, key: String, action: String? = nil) {
@@ -132,6 +158,8 @@ final class WorkspaceState: ObservableObject {
         working = current
         let id = UUID()
         requestID = id
+        finishedInBackground = nil
+        beginBackgroundExecution(id: id, mode: current, draft: draft)
         request = Task {
             do {
                 let reply = try await ChatService.send(model: model, history: history, apiKey: key)
@@ -140,11 +168,15 @@ final class WorkspaceState: ObservableObject {
                 messages[current, default: []].append(WorkspaceMessage(role: "assistant", text: output, modelName: model.name, images: reply.images, outputLanguage: selectedLanguage == "Auto" ? "" : selectedLanguage))
                 if current == .file && !reply.text.isEmpty { lastGenerated[current] = extractCode(reply.text) ?? reply.text }
                 if current == .code { lastGenerated[current] = extractCode(reply.text) }
+                if UIApplication.shared.applicationState != .active { finishedInBackground = current }
             } catch {
                 guard requestID == id, !Task.isCancelled else { return }
                 errors[current] = error.localizedDescription
             }
-            if requestID == id { working = nil; requestID = nil; request = nil }
+            if requestID == id {
+                working = nil; requestID = nil; request = nil
+                endBackgroundExecution()
+            }
         }
     }
 
@@ -208,6 +240,7 @@ struct UnifiedWorkspaceView: View {
             }
             composer
         }
+        .onChange(of: mode) { _, value in workspace.acknowledgeBackgroundCompletion(value) }
         .padding(embedded ? 9 : 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .hubPanel()
@@ -255,6 +288,14 @@ struct UnifiedWorkspaceView: View {
             Image(systemName: "sparkles").foregroundStyle(Theme.accent)
             Text("Workspace").font(embedded ? .headline : .title2.bold())
             Spacer()
+            if let completed = workspace.finishedInBackground {
+                Button {
+                    workspace.mode = completed
+                    workspace.acknowledgeBackgroundCompletion(completed)
+                } label: {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                }.buttonStyle(.plain).accessibilityLabel("Background response ready")
+            }
             if workspace.working != nil {
                 Button { workspace.cancel() } label: { Image(systemName: "stop.circle.fill").foregroundStyle(Theme.accent) }
                     .buttonStyle(.plain).accessibilityLabel("Stop request")
@@ -348,7 +389,7 @@ struct UnifiedWorkspaceView: View {
                     if thread.isEmpty { emptyState }
                     ForEach(thread) { message in bubble(message).id(message.id) }
                     if workspace.working == mode {
-                        HStack { ProgressView().controlSize(.small); Text("Working…").font(.caption) }
+                        HStack { ProgressView().controlSize(.small); Text("Working… · Can continue briefly in background").font(.caption) }
                             .foregroundStyle(.secondary).id("working")
                     }
                     if let error = workspace.errors[mode] {

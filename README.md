@@ -60,3 +60,7 @@ ModelHub/
 ## Workspace
 
 The Workspace uses free models only. Each mode keeps its own model selection, conversation and prompt draft while the app is open. Code and Files share an editable document. AI-generated replacement code is applied only when you choose Apply. Imported text and code are sent to the selected provider only when you submit a request. Conversations are held in memory, not saved across app restarts. API keys remain in Keychain.
+
+## Background responses
+
+While an AI request is running, ModelHub asks UIKit for a finite background execution window. You can switch apps or lock the screen; completed replies remain in the current workspace session and a green check indicates a reply completed while inactive. If iOS expires the window, the request is cancelled and the original prompt is restored when possible. Background time is determined by iOS; this does not guarantee long-running completion, survive force-quitting, or run continuously. No audio or location background modes are used.
