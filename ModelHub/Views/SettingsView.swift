@@ -10,7 +10,7 @@ struct SettingsView: View {
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                 Link("Get an OpenRouter key", destination: Provider.openRouter.keysURL)
             } header: { Text("OpenRouter") } footer: {
-                Text("Optional for browsing models. Required for the Playground.")
+                Text("Optional for browsing models. Required for the Workspace.")
             }
 
             Section {
@@ -19,6 +19,15 @@ struct SettingsView: View {
                 Link("Get a Groq key", destination: Provider.groq.keysURL)
             } header: { Text("Groq") } footer: {
                 Text("Required to list Groq models and to use them.")
+            }
+
+            Section {
+                SecureField("Z.ai standard API key", text: $store.zaiKey)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                Link("Get a Z.ai key", destination: Provider.zai.keysURL)
+                Link("Check model pricing", destination: URL(string: "https://docs.z.ai/guides/overview/pricing")!)
+            } header: { Text("Z.ai · GLM") } footer: {
+                Text("Required to send GLM requests. Free models are listed from published pricing; availability and limits may change. Use a standard API key, not a Coding Plan key.")
             }
 
             Section {

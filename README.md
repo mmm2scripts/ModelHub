@@ -14,6 +14,10 @@ you try them in a unified Workspace (chat, code, image generation and text files
 - API keys stored in the iOS Keychain
 - iPad sidebar layout (NavigationSplitView), collapses on iPhone
 
+## Z.ai / GLM provider
+
+The third provider uses the standard OpenAI-compatible Z.ai endpoint (`https://api.z.ai/api/paas/v4`). The curated catalogue includes GLM-4.7-Flash, GLM-4.5-Flash and GLM-4.6V-Flash, listed free in the official pricing documentation. This is not a live model-discovery endpoint: model availability and pricing can change. The app does not automatically fall back to paid GLM models. Vision is a model capability; the current workspace sends text prompts only. Add a standard Z.ai key in Settings. See https://docs.z.ai/guides/overview/pricing.
+
 ## Run it
 Requires Xcode 15+ and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 

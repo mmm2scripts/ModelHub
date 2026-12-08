@@ -144,7 +144,7 @@ struct HubDashboard: View {
     private var catalogue: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("\(store.freeOnly ? "Free Models" : "Models") (\(store.filtered.count))").font(.headline)
-            Text("Browse and compare models from OpenRouter and Groq.")
+            Text("Browse and compare models from OpenRouter, Groq and Z.ai.")
                 .font(.caption2).foregroundStyle(.secondary)
             if store.isLoading && store.filtered.isEmpty {
                 ProgressView("Loading live models…").frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -248,6 +248,8 @@ struct HubProviderMark: View {
         Group {
             if model.provider == .groq {
                 Text("G").font(.system(size: 25, weight: .heavy, design: .rounded)).foregroundStyle(Theme.accent)
+            } else if model.provider == .zai {
+                Text("Z").font(.system(size: 25, weight: .heavy, design: .rounded)).foregroundStyle(.cyan)
             } else {
                 Image(systemName: "infinity").font(.system(size: 25, weight: .bold)).foregroundStyle(.purple)
             }

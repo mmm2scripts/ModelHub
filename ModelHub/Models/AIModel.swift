@@ -3,6 +3,7 @@ import Foundation
 enum Provider: String, CaseIterable, Identifiable, Hashable {
     case openRouter = "OpenRouter"
     case groq = "Groq"
+    case zai = "Z.ai"
 
     var id: String { rawValue }
 
@@ -10,6 +11,7 @@ enum Provider: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .openRouter: return URL(string: "https://openrouter.ai/api/v1")!
         case .groq: return URL(string: "https://api.groq.com/openai/v1")!
+        case .zai: return URL(string: "https://api.z.ai/api/paas/v4")!
         }
     }
 
@@ -17,6 +19,7 @@ enum Provider: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .openRouter: return "OPENROUTER_API_KEY"
         case .groq: return "GROQ_API_KEY"
+        case .zai: return "ZAI_API_KEY"
         }
     }
 
@@ -26,6 +29,7 @@ enum Provider: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .openRouter: return "arrow.triangle.branch"
         case .groq: return "bolt.fill"
+        case .zai: return "sparkle"
         }
     }
 
@@ -33,6 +37,7 @@ enum Provider: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .openRouter: return URL(string: "https://openrouter.ai/keys")!
         case .groq: return URL(string: "https://console.groq.com/keys")!
+        case .zai: return URL(string: "https://z.ai/manage-apikey/apikey-list")!
         }
     }
 }

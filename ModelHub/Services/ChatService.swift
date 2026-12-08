@@ -1,6 +1,6 @@
 import Foundation
 
-/// Both OpenRouter and Groq expose OpenAI-compatible /chat/completions.
+/// OpenRouter, Groq and Z.ai expose OpenAI-compatible /chat/completions.
 enum ChatService {
     struct Reply { let text: String; let images: [String] }
 
@@ -17,6 +17,13 @@ enum ChatService {
             "model": model.modelID,
             "messages": history.map { ["role": $0.role, "content": $0.content] }
         ]
+        if model.provider == .zai {
+            // This app only sends requests to the documented free GLM allowlist.
+            guard ZAIService.freeIDs.contains(model.modelID) else {
+                throw APIError.http(400, "This GLM model is not in the free catalogue.")
+            }
+            body["stream"] = false
+        }
         if model.capabilities.contains(.imageGen) {
             body["modalities"] = model.capabilities.contains(.text) ? ["image", "text"] : ["image"]
         }

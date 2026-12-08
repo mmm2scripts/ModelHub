@@ -28,19 +28,28 @@ final class ModelStore: ObservableObject {
         didSet { KeychainStore.save(groqKey, for: Provider.groq.keychainKey) }
     }
 
+    @Published var zaiKey: String {
+        didSet { KeychainStore.save(zaiKey, for: Provider.zai.keychainKey) }
+    }
+
     init() {
         openRouterKey = KeychainStore.read(Provider.openRouter.keychainKey) ?? ""
         groqKey = KeychainStore.read(Provider.groq.keychainKey) ?? ""
+        zaiKey = KeychainStore.read(Provider.zai.keychainKey) ?? ""
     }
 
     func key(for provider: Provider) -> String {
-        provider == .openRouter ? openRouterKey : groqKey
+        switch provider {
+        case .openRouter: return openRouterKey
+        case .groq: return groqKey
+        case .zai: return zaiKey
+        }
     }
 
     func refresh() async {
         isLoading = true
         errors = [:]
-        var all: [AIModel] = []
+        var all: [AIModel] = ZAIService.catalogue()
 
         do { all += try await OpenRouterService.fetchModels() }
         catch { errors[.openRouter] = error.localizedDescription }
@@ -63,6 +72,7 @@ final class ModelStore: ObservableObject {
                 $0.name.localizedCaseInsensitiveContains(q)
                 || $0.modelID.localizedCaseInsensitiveContains(q)
                 || $0.summary.localizedCaseInsensitiveContains(q)
+                || $0.provider.rawValue.localizedCaseInsensitiveContains(q)
             }
         }
         switch sort {

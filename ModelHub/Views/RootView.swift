@@ -113,7 +113,7 @@ struct RootView: View {
                 Text("Discover Free\nAI Models")
                     .font(.headline)
                     .multilineTextAlignment(.center)
-                Text("OpenRouter & Groq\nText · Image · Code")
+                Text("OpenRouter · Groq · Z.ai\nText · Image · Code")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

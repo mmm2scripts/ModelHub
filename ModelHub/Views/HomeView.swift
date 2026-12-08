@@ -10,6 +10,7 @@ struct HomeView: View {
                     StatCard(title: "Free models", value: "\(store.models.filter { $0.isFree }.count)", icon: "sparkles")
                     StatCard(title: "OpenRouter", value: "\(count(.openRouter))", icon: Provider.openRouter.systemImage)
                     StatCard(title: "Groq", value: "\(count(.groq))", icon: Provider.groq.systemImage)
+                    StatCard(title: "Z.ai", value: "\(count(.zai))", icon: Provider.zai.systemImage)
                 }
                 HStack(spacing: 12) {
                     StatCard(title: "Text", value: "\(count(.text))", icon: Capability.text.systemImage)
