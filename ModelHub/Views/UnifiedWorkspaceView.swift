@@ -35,6 +35,8 @@ struct WorkspaceMessage: Identifiable {
     let text: String
     var modelName = ""
     var images: [String] = []
+    var outputLanguage = ""
+    var requestText: String? = nil
 }
 
 @MainActor
@@ -45,8 +47,9 @@ final class WorkspaceState: ObservableObject {
     @Published var messages: [WorkspaceMode: [WorkspaceMessage]] = [:]
     @Published var errors: [WorkspaceMode: String] = [:]
     @Published var source = ""
-    @Published var language = "Python"
-    @Published var fileName = "main.py"
+    @Published var language = "Auto"
+    @Published var responseStyle = "Code first"
+    @Published var fileName = "main.txt"
     @Published var working: WorkspaceMode?
     @Published var lastGenerated: [WorkspaceMode: String] = [:]
     private var request: Task<Void, Never>?
@@ -90,6 +93,8 @@ final class WorkspaceState: ObservableObject {
         guard working == nil else { return }
         let draft = (drafts[current] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let original = source
+        let selectedLanguage = language
+        let languageHint = language == "Auto" ? "Infer the language from the user request, existing code, and filename; do not default to Python." : "Preferred language: \(language). If the user explicitly requests another language, use that instead."
         guard !draft.isEmpty || ((current == .code || current == .file) && !original.isEmpty && action != nil) else { return }
         guard !key.isEmpty else {
             errors[current] = APIError.missingKey(model.provider.rawValue).localizedDescription
@@ -103,18 +108,25 @@ final class WorkspaceState: ObservableObject {
             shown = draft
         case .code:
             let command = action ?? "Help with this code"
-            instruction = "\(command). Use \(language). Do not claim to have run code. When giving replacement code, put it in a fenced code block.\nRequest: \(draft)\nCurrent source:\n\(original)"
+            instruction = "\(command). \(languageHint) Do not claim to have run code. When giving replacement code, put it in a fenced code block with the correct language tag.\nRequest: \(draft)\nCurrent source:\n\(original)"
             shown = [action, draft.isEmpty ? nil : draft].compactMap { $0 }.joined(separator: " · ")
         case .file:
-            instruction = "Create or revise a single \(language) text file named \(fileName). Return only its complete contents. Request: \(action ?? "") \(draft)\nExisting content:\n\(original)"
+            instruction = "Create or revise a single text file named \(fileName). \(languageHint) Return only its complete contents. Request: \(action ?? "") \(draft)\nExisting content:\n\(original)"
             shown = [action, draft.isEmpty ? nil : draft].compactMap { $0 }.joined(separator: " · ")
         }
         var history: [(role: String, content: String)] = []
         if current == .chat || current == .code {
-            history = (messages[current] ?? []).suffix(24).filter { !$0.text.isEmpty }.map { ($0.role, $0.text) }
+            history = (messages[current] ?? []).suffix(24).filter { !$0.text.isEmpty }.map { ($0.role, $0.requestText ?? $0.text) }
+            let formatting = "Use readable Markdown for prose. Put each complete code sample in its own fenced code block, with an accurate language identifier (for example, luau for Roblox Luau). Never put line numbers inside the code. Keep installation steps and warnings outside the code. Follow the requested language rather than assuming Python."
+            if current == .code {
+                let style = responseStyle == "Code only" ? "For code-generation requests, return only the requested code block unless essential clarification or safety context is necessary." : responseStyle == "Detailed" ? "Give the code and then a useful explanation and any necessary setup." : "For code requests, lead with the complete code after at most one short sentence. Give only essential setup and a concise explanation afterwards; avoid repeating features or excessive headings. For explanation-only requests, answer directly."
+                history.insert(("system", formatting + " " + style), at: 0)
+            } else {
+                history.insert(("system", formatting), at: 0)
+            }
         }
         history.append(("user", instruction))
-        messages[current, default: []].append(WorkspaceMessage(role: "user", text: shown.isEmpty ? "Review source" : shown))
+        messages[current, default: []].append(WorkspaceMessage(role: "user", text: shown.isEmpty ? "Review source" : shown, requestText: instruction))
         drafts[current] = ""
         errors[current] = nil
         working = current
@@ -125,7 +137,7 @@ final class WorkspaceState: ObservableObject {
                 let reply = try await ChatService.send(model: model, history: history, apiKey: key)
                 guard requestID == id, !Task.isCancelled else { return }
                 let output = reply.text.isEmpty && reply.images.isEmpty ? "The model returned no content." : reply.text
-                messages[current, default: []].append(WorkspaceMessage(role: "assistant", text: output, modelName: model.name, images: reply.images))
+                messages[current, default: []].append(WorkspaceMessage(role: "assistant", text: output, modelName: model.name, images: reply.images, outputLanguage: selectedLanguage == "Auto" ? "" : selectedLanguage))
                 if current == .file && !reply.text.isEmpty { lastGenerated[current] = extractCode(reply.text) ?? reply.text }
                 if current == .code { lastGenerated[current] = extractCode(reply.text) }
             } catch {
@@ -159,6 +171,9 @@ struct UnifiedWorkspaceView: View {
     @State private var exportText = ""
     @State private var exportName = "response.txt"
     @State private var localError = ""
+    @State private var pendingCode: String?
+    @State private var pendingLanguage = ""
+    @State private var confirmReplace = false
 
     private var mode: WorkspaceMode { workspace.mode }
     private var candidates: [AIModel] { workspace.candidates(store.models, for: mode) }
@@ -223,6 +238,13 @@ struct UnifiedWorkspaceView: View {
                 workspace.fileName = url.lastPathComponent
             } catch { localError = error.localizedDescription }
         }
+        .confirmationDialog("Replace the current editor contents?", isPresented: $confirmReplace, titleVisibility: .visible) {
+            Button("Replace editor", role: .destructive) {
+                if let pendingCode { openCode(pendingCode, language: pendingLanguage) }
+                pendingCode = nil
+            }
+            Button("Cancel", role: .cancel) { pendingCode = nil }
+        }
         .alert("Workspace", isPresented: Binding(get: { !localError.isEmpty }, set: { if !$0 { localError = "" } })) {
             Button("OK") { localError = "" }
         } message: { Text(localError) }
@@ -236,6 +258,14 @@ struct UnifiedWorkspaceView: View {
             if workspace.working != nil {
                 Button { workspace.cancel() } label: { Image(systemName: "stop.circle.fill").foregroundStyle(Theme.accent) }
                     .buttonStyle(.plain).accessibilityLabel("Stop request")
+            }
+            if isEditor {
+                Menu {
+                    Picker("Response style", selection: $workspace.responseStyle) {
+                        ForEach(["Code first", "Code only", "Detailed"], id: \.self) { Text($0).tag($0) }
+                    }
+                } label: { Image(systemName: "slider.horizontal.3") }
+                .accessibilityLabel("Response style")
             }
             Button { showReset = true } label: { Image(systemName: "square.and.pencil") }
                 .buttonStyle(.plain).accessibilityLabel("New conversation")
@@ -288,7 +318,7 @@ struct UnifiedWorkspaceView: View {
                 TextField("Filename", text: $workspace.fileName)
                     .font(.caption.bold()).autocorrectionDisabled().textInputAutocapitalization(.never)
                 Menu {
-                    ForEach(["Python", "Swift", "JavaScript", "TypeScript", "HTML", "CSS", "JSON", "Markdown", "Text"], id: \.self) { lang in
+                    ForEach(["Auto", "Roblox Luau", "Lua", "Python", "Swift", "JavaScript", "TypeScript", "HTML", "CSS", "JSON", "Markdown", "Text"], id: \.self) { lang in
                         Button(lang) { workspace.language = lang }
                     }
                 } label: { Text(workspace.language).font(.caption2) }
@@ -326,7 +356,7 @@ struct UnifiedWorkspaceView: View {
                     }
                     if isEditor, let generated = workspace.lastGenerated[mode] {
                         Button {
-                            workspace.source = generated
+                            requestOpenCode(generated, language: thread.last?.outputLanguage ?? "")
                         } label: { Label("Apply generated code to editor", systemImage: "arrow.left.doc").frame(maxWidth: .infinity) }
                         .buttonStyle(HubSecondaryStyle())
                     }
@@ -381,8 +411,14 @@ struct UnifiedWorkspaceView: View {
                 }
             }
             if !message.text.isEmpty {
-                Text(message.text).font(.subheadline).textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if user {
+                    Text(message.text).font(.subheadline).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    ReplyMarkdownView(source: message.text, fallbackLanguage: message.outputLanguage, export: { code, name in export(code, name: name) }, apply: { code, language in
+                        requestOpenCode(code, language: language)
+                    })
+                }
             }
             ForEach(message.images, id: \.self) { GeneratedImage(source: $0) }
         }
@@ -417,6 +453,23 @@ struct UnifiedWorkspaceView: View {
                 Text("Add a \(model.provider.rawValue) API key in Settings to send requests.").font(.caption2).foregroundStyle(.orange)
             }
         }
+    }
+
+    private func requestOpenCode(_ code: String, language: String) {
+        if !workspace.source.isEmpty && workspace.source != code {
+            pendingCode = code
+            pendingLanguage = language
+            confirmReplace = true
+        } else { openCode(code, language: language) }
+    }
+
+    private func openCode(_ code: String, language: String) {
+        workspace.source = code
+        if !language.isEmpty {
+            workspace.language = ReplyParser.languageName(language)
+            workspace.fileName = ReplyParser.filename(language)
+        }
+        workspace.mode = .code
     }
 
     private func send(action: String? = nil) {
